@@ -1,0 +1,5 @@
+streamlit
+httpx
+python-dotenv
+guessit
+pytest
