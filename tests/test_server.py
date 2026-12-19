@@ -74,4 +74,5 @@ def test_settings_rejects_bad_omdb_key_and_saves_good_one(monkeypatch):
     with TestClient(app) as c:
         assert c.post("/api/settings", json={"omdb": "nope"}).status_code == 400
         assert c.post("/api/settings", json={"omdb": "goodkey1"}).json()["ok"]
-        assert c.get("/api/settings").json()["omdb_set"] is True
+        body = c.get("/api/settings").json()
+        assert body["omdb_set"] is True and body["omdb"] == "goodkey1"

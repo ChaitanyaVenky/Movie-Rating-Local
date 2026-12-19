@@ -211,7 +211,11 @@ async def api_scan_status(_request):
 
 async def api_settings_get(_request):
     keys = _get_api_keys()
-    return JSONResponse({"omdb_set": bool(keys.get("omdb")), "tmdb_set": bool(keys.get("tmdb"))})
+    return JSONResponse({
+        "omdb_set": bool(keys.get("omdb")), "tmdb_set": bool(keys.get("tmdb")),
+        # Served only on 127.0.0.1 so the user can see/copy the keys they saved.
+        "omdb": keys.get("omdb") or "", "tmdb": keys.get("tmdb") or "",
+    })
 
 
 def _check_omdb_key(key: str) -> str | None:

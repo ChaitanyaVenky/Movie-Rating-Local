@@ -341,7 +341,8 @@ async function openLibrary() {
   $("#folder").value = S.folder;
   try {
     const s = await api("/api/settings");
-    for (const k of ["omdb", "tmdb"]) { const tag = $(`#${k}-state`); tag.textContent = s[`${k}_set`] ? "saved" : "not set"; tag.className = "badge " + (s[`${k}_set`] ? "ok" : "off"); }
+    for (const k of ["omdb", "tmdb"]) { const tag = $(`#${k}-state`); tag.textContent = s[`${k}_set`] ? "saved" : "not set"; tag.className = "badge " + (s[`${k}_set`] ? "ok" : "off"); $(`#${k}`).value = s[k] || ""; $(`#${k}`).type = "password"; }
+    $("#btn-show-keys").textContent = "Show keys";
   } catch {}
   const mb = $("#btn-missing");
   mb.hidden = !S.missing;
@@ -352,7 +353,8 @@ $("#btn-library").addEventListener("click", openLibrary);
 $("#btn-welcome").addEventListener("click", openLibrary);
 $("#btn-browse").addEventListener("click", async () => {
   const b = $("#btn-browse"); b.disabled = true;
-  try { const r = await api("/api/browse", {}); if (r.folder) $("#folder").value = r.folder; } finally { b.disabled = false; }
+  b.textContent = "Choosing…";
+  try { const r = await api("/api/browse", {}); if (r.folder) $("#folder").value = r.folder; } catch (e) { toast("Could not open the folder dialog: " + e.message + ". Type the path instead."); } finally { b.disabled = false; b.textContent = "Browse"; }
 });
 $("#btn-scan").addEventListener("click", async () => {
   try { await api("/api/scan", { folder: $("#folder").value }); pollScan(); } catch (e) { toast(e.message); }
@@ -363,9 +365,14 @@ $("#btn-missing").addEventListener("click", async () => {
 $("#btn-keys").addEventListener("click", async () => {
   try {
     await api("/api/settings", { omdb: $("#omdb").value, tmdb: $("#tmdb").value });
-    $("#omdb").value = $("#tmdb").value = "";
     toast("API keys saved"); openLibrary();
   } catch (e) { toast(e.message); }
+});
+
+$("#btn-show-keys").addEventListener("click", () => {
+  const show = $("#omdb").type === "password";
+  for (const k of ["omdb", "tmdb"]) $(`#${k}`).type = show ? "text" : "password";
+  $("#btn-show-keys").textContent = show ? "Hide keys" : "Show keys";
 });
 
 let polling = false;
