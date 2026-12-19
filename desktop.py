@@ -66,6 +66,55 @@ def _wait_ready(port: int, timeout: float = 20.0) -> bool:
     return False
 
 
+def _profile_locked(profile: Path) -> bool:
+    """Return True while Edge/Chrome holds the dedicated profile's lockfile."""
+    lockfile = profile / "lockfile"
+    if not lockfile.exists():
+        return False
+    try:
+        with open(lockfile, "r+b"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def _wait_for_browser_exit(
+    proc: subprocess.Popen,
+    profile: Path,
+    startup_grace: float = 15.0,
+) -> None:
+    """Wait until the CineVault browser window really closes.
+
+    Edge/Chrome can exit the launcher process immediately when it relaunches
+    itself (e.g. --edge-skip-compat-layer-relaunch) or hands off --app= to an
+    existing instance using the same --user-data-dir. Watching the profile
+    lockfile keeps the local server alive for the real window instead of
+    killing it mid-load (which causes ERR_CONNECTION_REFUSED).
+    """
+    saw_active = _profile_locked(profile)
+    deadline = time.time() + startup_grace
+    while True:
+        proc_alive = proc.poll() is None
+        locked = _profile_locked(profile)
+        if locked:
+            saw_active = True
+        if not proc_alive and not locked:
+            if saw_active or time.time() >= deadline:
+                return
+        time.sleep(0.5)
+
+
+def _log_error(message: str) -> None:
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with open(DATA_DIR / "cinevault.log", "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {message}\n")
+    except OSError:
+        pass
+
+
 def main() -> None:
     if _is_cinevault(PREFERRED_PORT):  # already running: just bring up another window
         port, server = PREFERRED_PORT, None
@@ -75,6 +124,7 @@ def main() -> None:
         server = uvicorn.Server(config)
         threading.Thread(target=server.run, daemon=True).start()
         if not _wait_ready(port):
+            _log_error(f"Local server failed to start on port {port}.")
             sys.exit("CineVault could not start its local server.")
 
     url = f"http://127.0.0.1:{port}"
@@ -83,15 +133,28 @@ def main() -> None:
         if browser:
             profile = DATA_DIR / "shell"
             profile.mkdir(parents=True, exist_ok=True)
-            proc = subprocess.Popen([
-                browser, f"--app={url}", f"--user-data-dir={profile}",
-                "--window-size=1440,900", "--no-first-run", "--no-default-browser-check",
-            ])
-            proc.wait()  # returns when the app window is closed
+            args = [
+                browser,
+                f"--app={url}",
+                f"--user-data-dir={profile}",
+                "--window-size=1440,900",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--new-window",
+                "--disable-background-mode",
+            ]
+            if Path(browser).name.lower() == "msedge.exe":
+                args.append("--edge-skip-compat-layer-relaunch")
+            proc = subprocess.Popen(args)
+            if server is not None:
+                _wait_for_browser_exit(proc, profile)
         else:
             webbrowser.open(url)
             while True:
                 time.sleep(3600)
+    except Exception as exc:
+        _log_error(f"Launcher error: {exc}")
+        raise
     finally:
         if server is not None:
             server.should_exit = True
