@@ -3,9 +3,16 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sys
+
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = Path(os.getenv("MOVIE_DB_PATH", BASE_DIR / "data" / "movies.db"))
-POSTER_DIR = BASE_DIR / "data" / "posters"
+if getattr(sys, "frozen", False):
+    # Installed app: keep user data in %APPDATA%, never inside Program Files.
+    DATA_DIR = Path(os.getenv("APPDATA", Path.home())) / "CineVault"
+else:
+    DATA_DIR = BASE_DIR / "data"
+DB_PATH = Path(os.getenv("MOVIE_DB_PATH", DATA_DIR / "movies.db"))
+POSTER_DIR = DATA_DIR / "posters"
 
 # Columns added after the first release; init_db() ALTERs older DBs to match.
 NEW_COLUMNS = {
@@ -15,6 +22,8 @@ NEW_COLUMNS = {
     "episode": "INTEGER",
     "resolution": "TEXT",
     "is_favorite": "INTEGER NOT NULL DEFAULT 0",
+    "watched": "INTEGER NOT NULL DEFAULT 0",
+    "my_rating": "INTEGER",
 }
 
 SCHEMA = """
@@ -44,7 +53,9 @@ CREATE TABLE IF NOT EXISTS movies (
     season INTEGER,
     episode INTEGER,
     resolution TEXT,
-    is_favorite INTEGER NOT NULL DEFAULT 0
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    watched INTEGER NOT NULL DEFAULT 0,
+    my_rating INTEGER
 );
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,

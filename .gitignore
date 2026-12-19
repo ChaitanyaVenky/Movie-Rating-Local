@@ -8,3 +8,9 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+
+# Build output
+build/
+dist/
+*.spec
+packaging/cinevault.ico

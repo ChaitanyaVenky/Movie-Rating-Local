@@ -1,4 +1,5 @@
-streamlit
+starlette
+uvicorn
 httpx
 python-dotenv
 guessit

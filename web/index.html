@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CineVault</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4h-4z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></symbol>
+</svg>
+
+<header class="appbar">
+  <div class="brand"><span class="logo"><svg class="i"><use href="#i-film"/></svg></span><span>CineVault</span></div>
+  <label class="searchbar">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="search" type="search" placeholder="Search title, cast, mood or plot  ( / )" autocomplete="off">
+  </label>
+  <div class="actions">
+    <button class="btn text" id="btn-surprise" title="Pick something for me"><svg class="i"><use href="#i-shuffle"/></svg><span>Surprise me</span></button>
+    <button class="btn tonal" id="btn-library"><svg class="i"><use href="#i-folder"/></svg><span>Library</span></button>
+  </div>
+</header>
+
+<main>
+  <section id="hero" class="hero" hidden></section>
+
+  <section id="toolbar" class="toolbar" hidden>
+    <div class="chips" id="mood-chips" aria-label="Filter by mood"></div>
+    <div class="controls">
+      <select id="genre" aria-label="Genre"></select>
+      <label class="range" title="Minimum IMDb rating"><span>IMDb ≥ <b id="min-val">0.0</b></span><input id="min-rating" type="range" min="0" max="9" step="0.5" value="0"></label>
+      <select id="sort" aria-label="Sort">
+        <option value="rating">Best rated</option><option value="newest">Newest</option><option value="title">A – Z</option><option value="runtime">Shortest first</option>
+      </select>
+      <div class="seg" id="group" role="group" aria-label="Group by">
+        <button data-v="mood">Mood</button><button data-v="genre">Genre</button><button data-v="rating">Rating</button><button data-v="none">None</button>
+      </div>
+      <button class="chip" id="t-unwatched" aria-pressed="false">Unwatched only</button>
+      <button class="chip" id="t-fav" aria-pressed="false">Favourites</button>
+      <span class="count" id="count"></span>
+    </div>
+  </section>
+
+  <div id="results"></div>
+
+  <div id="welcome" class="welcome" hidden>
+    <div class="welcome-card">
+      <span class="logo xl"><svg class="i"><use href="#i-film"/></svg></span>
+      <h1>Pick your movies folder</h1>
+      <p>CineVault scans it and builds a mood-based wall of everything you own, with IMDb ratings, genres and synopses.</p>
+      <button class="btn filled lg" id="btn-welcome"><svg class="i"><use href="#i-folder"/></svg>Choose folder</button>
+    </div>
+  </div>
+</main>
+
+<div id="tip" class="tip" hidden></div>
+
+<!-- First-run API key setup -->
+<div class="modal" id="setup" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="sheet-head"><span class="logo lg"><svg class="i"><use href="#i-key"/></svg></span>
+      <div><h2 id="setup-title">Welcome to CineVault</h2><p class="muted">One quick step: CineVault needs a free API key to fetch IMDb ratings, genres and synopses. Keys are stored only on this PC.</p></div></div>
+
+    <div class="step">
+      <div class="step-top"><b>OMDb API key</b><span class="badge req">Required</span></div>
+      <ol>
+        <li>Open the <a href="https://www.omdbapi.com/apikey.aspx" data-link>OMDb key page</a> and choose <b>FREE</b> (1,000 requests/day).</li>
+        <li>Enter your email, then click the activation link they send you.</li>
+        <li>Paste the 8-character key below.</li>
+      </ol>
+      <div class="row"><input id="s-omdb" class="field" placeholder="e.g. a1b2c3d4" autocomplete="off" spellcheck="false">
+        <a class="btn outlined" href="https://www.omdbapi.com/apikey.aspx" data-link><svg class="i"><use href="#i-link"/></svg>Get free key</a></div>
+    </div>
+
+    <div class="step">
+      <div class="step-top"><b>TMDb API key</b><span class="badge">Optional</span></div>
+      <p class="muted">Improves matching for titles with unusual file names. Create a free account, then open <a href="https://www.themoviedb.org/settings/api" data-link>Settings → API</a> and copy the API key.</p>
+      <div class="row"><input id="s-tmdb" class="field" placeholder="TMDb API key or read access token" autocomplete="off" spellcheck="false">
+        <a class="btn outlined" href="https://www.themoviedb.org/signup" data-link><svg class="i"><use href="#i-link"/></svg>Create account</a></div>
+    </div>
+
+    <p class="error" id="s-error" hidden></p>
+    <div class="sheet-foot"><button class="btn filled lg" id="s-save">Save and continue</button></div>
+  </div>
+</div>
+
+<!-- Detail dialog -->
+<div class="modal" id="detail" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="d-title"><button class="icon-btn x" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button><div id="detail-body"></div></div>
+</div>
+
+<!-- Library dialog -->
+<div class="modal" id="library" hidden>
+  <div class="sheet narrow" role="dialog" aria-modal="true" aria-label="Library settings">
+    <button class="icon-btn x" data-close aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button>
+    <h2>Library</h2>
+    <label class="lbl">Movies folder
+      <div class="row"><input id="folder" class="field" placeholder="E:\Movies" spellcheck="false"><button class="btn outlined" id="btn-browse">Browse</button></div>
+    </label>
+    <div class="row gap">
+      <button class="btn filled" id="btn-scan"><svg class="i"><use href="#i-refresh"/></svg>Scan folder</button>
+      <button class="btn tonal" id="btn-missing" hidden></button>
+    </div>
+    <div class="progress" id="progress" hidden><div class="bar"><i id="bar"></i></div><small id="progress-msg"></small></div>
+    <hr>
+    <h3>API keys</h3>
+    <label class="lbl">OMDb key <span class="badge" id="omdb-state"></span><input id="omdb" class="field" type="password" placeholder="paste to replace" autocomplete="off"></label>
+    <label class="lbl">TMDb key (optional) <span class="badge" id="tmdb-state"></span><input id="tmdb" class="field" type="password" placeholder="paste to replace" autocomplete="off"></label>
+    <div class="row gap"><button class="btn tonal" id="btn-keys">Save keys</button>
+      <a class="btn text" href="https://www.omdbapi.com/apikey.aspx" data-link>Get OMDb key</a><a class="btn text" href="https://www.themoviedb.org/settings/api" data-link>Get TMDb key</a></div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
