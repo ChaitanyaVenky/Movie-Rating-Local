@@ -94,6 +94,10 @@ def _scan_worker(folder: str):
                 _set_scan(done=done, total=count, message=f"Fetching info… {name}")
 
             stats = match_all(to_fetch, on_progress=on_progress)
+            if stats.get("stopped_reason"):
+                msg = f"{stats['stopped_reason']} — matched {stats['matched']} before stopping"
+                _set_scan(running=False, phase="error", error=stats["stopped_reason"], message=msg)
+                return
             msg = f"Scanned {total} files · matched {stats['matched']} · unmatched {stats['unmatched']}"
             if stats.get("error"):
                 msg += f" · errors {stats['error']}"
@@ -202,6 +206,10 @@ async def api_fetch_missing(_request):
                 _set_scan(done=done, total=count, message=f"Fetching info… {name}")
 
             stats = match_all(to_fetch, on_progress=on_progress)
+            if stats.get("stopped_reason"):
+                msg = f"{stats['stopped_reason']} — matched {stats['matched']} before stopping"
+                _set_scan(running=False, phase="error", error=stats["stopped_reason"], message=msg)
+                return
             _set_scan(running=False, phase="done", message=f"Updated {stats['matched']} titles")
         except Exception as exc:
             _set_scan(running=False, phase="error", error=str(exc), message=f"Failed: {exc}")

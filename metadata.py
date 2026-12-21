@@ -333,6 +333,10 @@ def match_movie(row: dict, client: httpx.Client | None = None) -> dict:
                     if mapped["matched"]:
                         break
         except Exception as exc:  # noqa: BLE001
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 401:
+                msg = "OMDb daily limit reached or key rejected"
+                update_movie(row["id"], {"status": "error", "error_message": msg})
+                return {"id": row["id"], "status": "error", "error_message": msg, "auth_failed": True}
             omdb_error = f"OMDb request failed: {exc}"
 
     # 2. If OMDb missed (e.g. missing punctuation/apostrophe or regional release),
@@ -351,6 +355,10 @@ def match_movie(row: dict, client: httpx.Client | None = None) -> dict:
                 )
                 mapped = map_omdb_response(data)
             except Exception as exc:  # noqa: BLE001
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 401:
+                    msg = "OMDb daily limit reached or key rejected"
+                    update_movie(row["id"], {"status": "error", "error_message": msg})
+                    return {"id": row["id"], "status": "error", "error_message": msg, "auth_failed": True}
                 omdb_error = f"OMDb request failed: {exc}"
 
     # If neither OMDb nor TMDb matched:
@@ -439,7 +447,7 @@ def _propagate_series(series_key: str, source_id: int):
 
 def match_all(rows: list, on_progress=None, max_workers: int = 6) -> dict:
     """Match a batch of rows concurrently; TV episodes sharing a series_key are looked up once."""
-    stats = {"matched": 0, "unmatched": 0, "error": 0}
+    stats = {"matched": 0, "unmatched": 0, "error": 0, "stopped_reason": None}
     if not rows:
         return stats
 
@@ -473,6 +481,13 @@ def match_all(rows: list, on_progress=None, max_workers: int = 6) -> dict:
                 completed += 1
                 if on_progress:
                     on_progress(completed, total, row.get("parsed_title") or row.get("file_name") or "")
+
+                if result.get("auth_failed"):
+                    stats["stopped_reason"] = result.get("error_message") or "OMDb daily limit reached or key rejected"
+                    for pending in future_map:
+                        if not pending.done():
+                            pending.cancel()
+                    break
 
                 series_key = row.get("series_key") if row.get("media_type") == "tv" else None
                 if series_key and series_key in series_siblings:

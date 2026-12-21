@@ -94,3 +94,27 @@ def test_missing_metadata_rows_selects_failed_and_incomplete():
 
     picked = [m["id"] for m in missing_metadata_rows([complete, no_rating, no_poster, unmatched, error])]
     assert picked == [2, 3, 4, 5]
+
+
+def test_match_all_stops_immediately_on_401():
+    import httpx
+    from metadata import match_all
+
+    req = httpx.Request("GET", "https://www.omdbapi.com/?apikey=bad&t=Test")
+    resp = httpx.Response(401, request=req)
+    err = httpx.HTTPStatusError("401 Unauthorized", request=req, response=resp)
+
+    rows = [
+        {"id": 1, "parsed_title": "Movie One", "parsed_year": 2020, "file_path": r"G:\Movies\One.mp4"},
+        {"id": 2, "parsed_title": "Movie Two", "parsed_year": 2021, "file_path": r"G:\Movies\Two.mp4"},
+        {"id": 3, "parsed_title": "Movie Three", "parsed_year": 2022, "file_path": r"G:\Movies\Three.mp4"},
+    ]
+    with (
+        patch("metadata._get_api_keys", return_value={"omdb": "badkey", "tmdb": ""}),
+        patch("metadata._query_omdb", side_effect=err),
+        patch("metadata.update_movie"),
+    ):
+        stats = match_all(rows, max_workers=1)
+
+    assert stats["stopped_reason"] == "OMDb daily limit reached or key rejected"
+    assert stats["error"] == 1
