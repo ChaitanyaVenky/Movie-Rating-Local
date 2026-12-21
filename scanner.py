@@ -8,11 +8,42 @@ MIN_FILE_SIZE_BYTES = 50 * 1024 * 1024
 SAMPLE_MARKER = "sample"
 
 RELEASE_TAG_REGEX = re.compile(
-    r"\b(?:[0-9]{3,4}p|4K|2160p|BluRay|Blu-ray|BRRip|BRrip|DVDrip|DVDRip|WEBRip|WEBDL|WEB-?DL|WEBD|"
-    r"HDTV|HDCam|HDRip|x264|x265|HEVC|XviD|DivX|xvid|AAC2|AAC5|YIFY|RGY|CAM|CAMRip|TS|HR|Web|Repack|Proper|"
-    r"Limited|Directors?Cut|Imax|Extended|Unrated|Collectors?Cut|Remastered|Restored|3D|2D)\b",
+    r"\b(?:"
+    r"[0-9]{3,4}[pi]|4K|UHD|FHD|2160p|1080p|720p|480p|576p|"
+    r"(?:8|10|12)\s?-?bit|"
+    r"BluRay|Blu-?ray|BRRip|BDRip|DVDRip|DVDScr|WEBRip|WEBDL|WEB-?DL|WEBD|"
+    r"HDTV|HDCam|HDRip|CAMRip|CAM|SCREENER|"
+    r"H\.?\s?26[45]|x\.?26[45]|HEVC|AVC|XviD|DivX|VP9|AV1|"
+    r"AAC(?:\d(?:\.\d)?)?|DDP?(?:\d(?:\.\d)?)?|EAC3|AC3|DTS(?:-?HD)?|TRUEHD|ATMOS|FLAC|MP3|"
+    r"HDR(?:10\+?|10)?|DoVi|DOLBY|VISION|IMAX|OPEN\.?MATTE|"
+    r"YTS(?:[ ._-]+(?:MX|GG|BZ|AG|AM|LT|RS))?|YIFY|"
+    r"RGY|RARBG|EVO|PSA|BOKUTOX|BONE|LAMA|NTb|FLUX|CMRG|QxR|UTR|ION10|MeGusta|"
+    r"FGT|ETRG|SPARKS|DRONES|GECKOS|AMIABLE|VPPV|TIGOLE|GALAXYRG|TGx|"
+    r"AMZN|DSNP|HMAX|ATVP|ZEE5|SONYLIV|MXPLAYER|"
+    r"SUBS?|ESUBS?|DUAL|MULTI|REPACK|PROPER|INTERNAL|RETAIL|"
+    r"LIMITED|DIRECTORS?\.?CUT|EXTENDED|UNRATED|COLLECTORS?\.?CUT|REMASTERED|RESTORED|UNCUT|THEATRICAL|"
+    r"3D|2D|1080|720|www\.\S+"
+    r")\b",
     re.IGNORECASE,
 )
+
+# Parent folder matching "Movie Name (2024)" or "Movie Name [2024]"
+CLEAN_PARENT_REGEX = re.compile(r"^(.+?)\s*[\(\[]\s*((?:19|20)\d{2})\s*[\)\]]$")
+
+# Phone camera / WhatsApp / screen-recording clips that are never movies
+NON_MOVIE_REGEX = re.compile(
+    r"^(?:VID|IMG|PXL|MOV|MVI|DCIM|DSC|WP|Screen_?Recording)[ _-]?\d{6,}|[-_ ]WA\d{4,}",
+    re.IGNORECASE,
+)
+
+# Generic container folders we should never treat as a movie title
+GENERIC_FOLDER_NAMES = {
+    "movies", "films", "cinema", "downloads", "download", "videos", "video",
+    "desktop", "documents", "media", "hollywood", "bollywood", "tollywood",
+    "kollywood", "mollywood", "tamil", "telugu", "hindi", "malayalam", "english",
+    "kannada", "korean", "series", "tv", "tv shows", "shows", "anime", "new",
+    "watched", "unwatched", "collection", "4k", "1080p", "720p", "bluray",
+}
 
 # Explicit TV naming patterns: S01E01, 1x01, Season 1, Episode 1, E01.
 TV_SXXE_REGEX = re.compile(r"\bS(\d{1,2})[ ._-]?E(\d{1,3})\b", re.IGNORECASE)
@@ -55,11 +86,58 @@ def is_video_file(filename: str) -> bool:
 
 
 def is_skippable(filename: str, file_size_bytes: int) -> bool:
-    if SAMPLE_MARKER.lower() in filename.lower():
+    low = filename.lower()
+    if SAMPLE_MARKER.lower() in low:
         return True
     if file_size_bytes < MIN_FILE_SIZE_BYTES:
         return True
+    base = os.path.splitext(filename)[0]
+    if NON_MOVIE_REGEX.search(base):
+        return True
     return False
+
+
+def _strip_noise_tokens(tokens: list[str]) -> list[str]:
+    """Drop trailing lone audio-channel digits left behind by '5.1' / '2.0' / 'AAC5.1'."""
+    out = list(tokens)
+    while len(out) >= 2 and out[-1] in {"1", "0", "2"} and out[-2] in {"5", "7", "2"}:
+        out.pop()
+        out.pop()
+    while len(out) >= 2 and out[-1] == "1":
+        # Trailing standalone "1" from "5.1" after guessit/regex stripped "5"
+        out.pop()
+    return out
+
+
+def _parse_clean_parent(parent_folder: str | None) -> tuple[str | None, int | None]:
+    if not parent_folder:
+        return None, None
+    name = os.path.basename(str(parent_folder)).strip()
+    if not name or name.lower() in GENERIC_FOLDER_NAMES:
+        return None, None
+    m = CLEAN_PARENT_REGEX.match(name)
+    if m:
+        title = re.sub(r"[._]+", " ", m.group(1)).strip(" -._")
+        if title and title.lower() not in GENERIC_FOLDER_NAMES:
+            return title, int(m.group(2))
+    return None, None
+
+
+def _has_release_noise(filename: str) -> bool:
+    return bool(RELEASE_TAG_REGEX.search(filename or "") or re.search(r"\[[^\]]*(?:yts|rarbg|1080|720|2160|web|blu|x26|hevc|10bit)[^\]]*\]", filename or "", re.I))
+
+
+def _clean_title_string(title: str | None) -> str | None:
+    if not title:
+        return None
+    cleaned = re.sub(r"\[[^\]]*\]", " ", str(title))
+    cleaned = re.sub(r"[()\[\]{}]", " ", cleaned)
+    cleaned = RELEASE_TAG_REGEX.sub(" ", cleaned)
+    tokens = [t for t in re.split(r"[^A-Za-z0-9'&-]+", cleaned) if t]
+    tokens = _strip_noise_tokens(tokens)
+    # Remove any bare lone trailing "1" left by "10bit 1 YTS"
+    res = " ".join(tokens).strip(" -._")
+    return res or None
 
 
 def _strip_tv_tokens(text: str) -> str:
@@ -72,9 +150,11 @@ def _strip_tv_tokens(text: str) -> str:
 
 
 def _parse_with_regex(name_without_ext: str, parent_folder: str = None) -> dict:
-    cleaned = re.sub(r"[()\[\]{}]", " ", name_without_ext)
+    # Remove bracketed release tags like [YTS.MX], [1080p], [WEBRip]
+    cleaned = re.sub(r"\[[^\]]*\]", " ", name_without_ext)
+    cleaned = re.sub(r"[()\[\]{}]", " ", cleaned)
     cleaned = RELEASE_TAG_REGEX.sub(" ", cleaned)
-    tokens = [t for t in re.split(r"[^A-Za-z0-9]+", cleaned) if t]
+    tokens = [t for t in re.split(r"[^A-Za-z0-9'&-]+", cleaned) if t]
     year = None
     title_tokens = []
     for token in tokens:
@@ -82,23 +162,27 @@ def _parse_with_regex(name_without_ext: str, parent_folder: str = None) -> dict:
             year = int(token)
         else:
             title_tokens.append(token)
+    title_tokens = _strip_noise_tokens(title_tokens)
     title = " ".join(title_tokens).strip()
     if parent_folder:
         parent_name = os.path.basename(str(parent_folder))
-        parent_name = re.sub(r"[()\[\]{}]", " ", parent_name)
-        parent_name = RELEASE_TAG_REGEX.sub(" ", parent_name)
-        parent_tokens = [t for t in re.split(r"[^A-Za-z0-9]+", parent_name) if t]
-        parent_year = None
-        parent_title_tokens = []
-        for token in parent_tokens:
-            if re.fullmatch(r"\d{4}", token) and 1900 <= int(token) <= 2100:
-                parent_year = int(token)
-            else:
-                parent_title_tokens.append(token)
-        if not title and parent_title_tokens:
-            title = " ".join(parent_title_tokens).strip()
-        if not year and parent_year:
-            year = parent_year
+        if parent_name.lower() not in GENERIC_FOLDER_NAMES:
+            parent_name = re.sub(r"\[[^\]]*\]", " ", parent_name)
+            parent_name = re.sub(r"[()\[\]{}]", " ", parent_name)
+            parent_name = RELEASE_TAG_REGEX.sub(" ", parent_name)
+            parent_tokens = [t for t in re.split(r"[^A-Za-z0-9'&-]+", parent_name) if t]
+            parent_year = None
+            parent_title_tokens = []
+            for token in parent_tokens:
+                if re.fullmatch(r"\d{4}", token) and 1900 <= int(token) <= 2100:
+                    parent_year = int(token)
+                else:
+                    parent_title_tokens.append(token)
+            parent_title_tokens = _strip_noise_tokens(parent_title_tokens)
+            if not title and parent_title_tokens:
+                title = " ".join(parent_title_tokens).strip()
+            if not year and parent_year:
+                year = parent_year
     return {"title": title or None, "year": year, "imdb_id": None}
 
 
@@ -198,6 +282,18 @@ def parse_movie_filename(filename: str, parent_folder: str = None, season_hint: 
 
     if not result["imdb_id"]:
         result["imdb_id"] = None
+
+    # Clean any stray release tags that guessit let through (e.g. "10bit 1 YTS GG YTS BZ").
+    if not is_tv:
+        parent_title, parent_year = _parse_clean_parent(parent_folder)
+        cleaned_title = _clean_title_string(result["title"])
+        # If the movie lives inside a clean "Title (Year)" folder and the filename is noisy,
+        # the folder name is almost always much cleaner and matches OMDb/TMDb accurately.
+        if parent_title and (_has_release_noise(base) or not cleaned_title or re.search(r"\b(?:yts|rarbg|10bit|bokutox|aac)\b", result["title"] or "", re.I)):
+            result["title"] = parent_title
+            result["year"] = result["year"] or parent_year
+        elif cleaned_title:
+            result["title"] = cleaned_title
     return result
 
 

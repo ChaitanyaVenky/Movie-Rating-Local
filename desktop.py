@@ -116,6 +116,13 @@ def _log_error(message: str) -> None:
 
 
 def main() -> None:
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CineVault.Desktop.App")
+        except Exception:
+            pass
+
     if _is_cinevault(PREFERRED_PORT):  # already running: just bring up another window
         port, server = PREFERRED_PORT, None
     else:

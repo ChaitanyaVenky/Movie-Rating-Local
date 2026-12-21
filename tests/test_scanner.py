@@ -137,4 +137,24 @@ def test_build_cards_groups_episodes_into_one_series_card():
 
 def test_best_resolution_picks_highest():
     assert best_resolution([{"resolution": "720p"}, {"resolution": "4K"}, {"resolution": "1080p"}]) == "4K"
+
+
+def test_yts_10bit_and_who_am_i_parsing():
+    assert parse_movie_filename(
+        "By.Any.Means.2026.1080p.WEBRip.x265.10bit.AAC5.1-[YTS.GG]-[YTS.BZ].mp4",
+        parent_folder="By Any Means (2026)",
+    )["title"] == "By Any Means"
+    assert parse_movie_filename(
+        "Who.Am.I.1998.1080p.BluRay.x264.AAC-[YTS.MX].mp4",
+        parent_folder="Movies",
+    )["title"] == "Who Am I"
+    assert parse_movie_filename(
+        "Widows.2018.1080p.BluRay.x264-[YTS.AM].mp4",
+        parent_folder="Movies",
+    )["title"] == "Widows"
+
+
+def test_skips_phone_and_whatsapp_clips():
+    assert is_skippable("VID20261101142636.mp4", 500_000_000) is True
+    assert is_skippable("VID-20260823-WA0002.mp4", 500_000_000) is True
     assert best_resolution([{"resolution": None}]) is None

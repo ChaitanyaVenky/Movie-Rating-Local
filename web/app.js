@@ -173,7 +173,7 @@ function renderHero(shuffle = false) {
   S.heroKey = it.key;
   const m = mood(it);
   el.hidden = false;
-  el.style.setProperty("--accent", m.color);
+  el.style.setProperty("--mood", m.color);
   el.innerHTML = `<div>
       <span class="eyebrow">${prefs.mood === "all" ? "Tonight's pick" : `Pick for a ${esc(m.label.toLowerCase())} night`}</span>
       <h1>${esc(it.title)}</h1>
@@ -353,8 +353,9 @@ $("#btn-library").addEventListener("click", openLibrary);
 $("#btn-welcome").addEventListener("click", openLibrary);
 $("#btn-browse").addEventListener("click", async () => {
   const b = $("#btn-browse"); b.disabled = true;
+  const orig = b.innerHTML;
   b.textContent = "Choosing…";
-  try { const r = await api("/api/browse", {}); if (r.folder) $("#folder").value = r.folder; } catch (e) { toast("Could not open the folder dialog: " + e.message + ". Type the path instead."); } finally { b.disabled = false; b.textContent = "Browse"; }
+  try { const r = await api("/api/browse", {}); if (r.folder) $("#folder").value = r.folder; } catch (e) { toast("Could not open the folder dialog: " + e.message + ". Type the path instead."); } finally { b.disabled = false; b.innerHTML = orig; }
 });
 $("#btn-scan").addEventListener("click", async () => {
   try { await api("/api/scan", { folder: $("#folder").value }); pollScan(); } catch (e) { toast(e.message); }

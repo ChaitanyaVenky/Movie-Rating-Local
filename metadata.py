@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 import httpx
 
 from database import POSTER_DIR, get_connection, get_settings, update_movie
+from scanner import _clean_title_string, _parse_clean_parent
 
 load_dotenv()
 
@@ -294,14 +295,43 @@ def match_movie(row: dict, client: httpx.Client | None = None) -> dict:
     tmdb_hit = None
     omdb_error = None
 
-    # 1. Try OMDb directly (by IMDb ID if known, otherwise title + year, then title only).
+    # 1. Try OMDb directly (by IMDb ID if known, otherwise title + year, then title only,
+    #    then cleaned title / parent-folder title fallbacks).
     if keys.get("omdb"):
+        candidates: list[tuple[str | None, int | None]] = []
+        if not explicit_imdb:
+            candidates.append((title, year))
+            if year:
+                candidates.append((title, None))
+            cleaned = _clean_title_string(title)
+            if cleaned and cleaned.lower() != (title or "").lower():
+                candidates.append((cleaned, year))
+                if year:
+                    candidates.append((cleaned, None))
+            file_path = row.get("file_path") or ""
+            if file_path:
+                parent_dir = os.path.basename(os.path.dirname(file_path))
+                p_title, p_year = _parse_clean_parent(parent_dir)
+                if p_title and p_title.lower() != (title or "").lower():
+                    candidates.append((p_title, p_year or year))
+                    candidates.append((p_title, None))
+        seen_c: set[tuple[str, int | None]] = set()
         try:
-            data = _query_omdb(_omdb_params(title, year, media_type, keys, imdb_id=explicit_imdb), client=client)
-            mapped = map_omdb_response(data)
-            if not mapped["matched"] and not explicit_imdb and year:
-                data = _query_omdb(_omdb_params(title, None, media_type, keys), client=client)
+            if explicit_imdb:
+                data = _query_omdb(_omdb_params(title, year, media_type, keys, imdb_id=explicit_imdb), client=client)
                 mapped = map_omdb_response(data)
+            else:
+                for cand_title, cand_year in candidates:
+                    if not cand_title:
+                        continue
+                    ck = (cand_title.lower(), cand_year)
+                    if ck in seen_c:
+                        continue
+                    seen_c.add(ck)
+                    data = _query_omdb(_omdb_params(cand_title, cand_year, media_type, keys), client=client)
+                    mapped = map_omdb_response(data)
+                    if mapped["matched"]:
+                        break
         except Exception as exc:  # noqa: BLE001
             omdb_error = f"OMDb request failed: {exc}"
 

@@ -94,7 +94,9 @@ def _scan_worker(folder: str):
                 _set_scan(done=done, total=count, message=f"Fetching info… {name}")
 
             stats = match_all(to_fetch, on_progress=on_progress)
-            msg = f"Found {total} titles · updated {stats['matched']}"
+            msg = f"Scanned {total} files · matched {stats['matched']} · unmatched {stats['unmatched']}"
+            if stats.get("error"):
+                msg += f" · errors {stats['error']}"
         else:
             msg = f"Found {total} titles — everything is up to date"
         if removed:
@@ -108,6 +110,10 @@ def _scan_worker(folder: str):
 
 async def index(_request):
     return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
+
+async def favicon(_request):
+    return FileResponse(WEB_DIR / "favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "no-store"})
 
 
 async def api_library(_request):
@@ -244,6 +250,7 @@ async def api_settings_post(request):
 
 routes = [
     Route("/", index),
+    Route("/favicon.ico", favicon),
     Route("/api/library", api_library),
     Route("/api/state", api_state, methods=["POST"]),
     Route("/api/open", api_open, methods=["POST"]),
