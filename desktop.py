@@ -1,26 +1,24 @@
-"""CineVault desktop launcher: runs the local server and shows it in a native app window.
+"""CineVault desktop launcher: runs the local server inside a native Windows app window.
 
-The window is Microsoft Edge (preinstalled on Windows 10/11) in --app mode, so there is no
-address bar or tabs — it behaves like any other installed desktop application. Closing the
-window shuts the server down.
+Uses pywebview (Windows WebView2 runtime) owned directly by CineVault.exe, so the
+window, taskbar button, right-click menu, and icon all belong to CineVault — not Edge.
 """
-import os
-import shutil
+import ctypes
 import socket
-import subprocess
 import sys
 import threading
 import time
 import urllib.request
-import webbrowser
 from pathlib import Path
 
 import uvicorn
+import webview
 
 from database import DATA_DIR
-from server import app
+from server import WEB_DIR, app
 
 PREFERRED_PORT = 8508
+ICON_PATH = WEB_DIR / "favicon.ico"
 
 
 def _free_port() -> int:
@@ -42,21 +40,6 @@ def _is_cinevault(port: int) -> bool:
         return False
 
 
-def _find_browser() -> str | None:
-    candidates = []
-    for env in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
-        base = os.environ.get(env)
-        if base:
-            candidates += [
-                Path(base) / "Microsoft/Edge/Application/msedge.exe",
-                Path(base) / "Google/Chrome/Application/chrome.exe",
-            ]
-    for path in candidates:
-        if path.is_file():
-            return str(path)
-    return shutil.which("msedge") or shutil.which("chrome")
-
-
 def _wait_ready(port: int, timeout: float = 20.0) -> bool:
     end = time.time() + timeout
     while time.time() < end:
@@ -64,46 +47,6 @@ def _wait_ready(port: int, timeout: float = 20.0) -> bool:
             return True
         time.sleep(0.15)
     return False
-
-
-def _profile_locked(profile: Path) -> bool:
-    """Return True while Edge/Chrome holds the dedicated profile's lockfile."""
-    lockfile = profile / "lockfile"
-    if not lockfile.exists():
-        return False
-    try:
-        with open(lockfile, "r+b"):
-            return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-
-
-def _wait_for_browser_exit(
-    proc: subprocess.Popen,
-    profile: Path,
-    startup_grace: float = 15.0,
-) -> None:
-    """Wait until the CineVault browser window really closes.
-
-    Edge/Chrome can exit the launcher process immediately when it relaunches
-    itself (e.g. --edge-skip-compat-layer-relaunch) or hands off --app= to an
-    existing instance using the same --user-data-dir. Watching the profile
-    lockfile keeps the local server alive for the real window instead of
-    killing it mid-load (which causes ERR_CONNECTION_REFUSED).
-    """
-    saw_active = _profile_locked(profile)
-    deadline = time.time() + startup_grace
-    while True:
-        proc_alive = proc.poll() is None
-        locked = _profile_locked(profile)
-        if locked:
-            saw_active = True
-        if not proc_alive and not locked:
-            if saw_active or time.time() >= deadline:
-                return
-        time.sleep(0.5)
 
 
 def _log_error(message: str) -> None:
@@ -118,12 +61,11 @@ def _log_error(message: str) -> None:
 def main() -> None:
     if sys.platform == "win32":
         try:
-            import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CineVault.Desktop.App")
         except Exception:
             pass
 
-    if _is_cinevault(PREFERRED_PORT):  # already running: just bring up another window
+    if _is_cinevault(PREFERRED_PORT):  # already running: reuse local server
         port, server = PREFERRED_PORT, None
     else:
         port = _free_port()
@@ -135,30 +77,26 @@ def main() -> None:
             sys.exit("CineVault could not start its local server.")
 
     url = f"http://127.0.0.1:{port}"
-    browser = _find_browser()
+    storage = DATA_DIR / "webview"
+    storage.mkdir(parents=True, exist_ok=True)
+    icon_arg = str(ICON_PATH) if ICON_PATH.is_file() else None
+
     try:
-        if browser:
-            profile = DATA_DIR / "shell"
-            profile.mkdir(parents=True, exist_ok=True)
-            args = [
-                browser,
-                f"--app={url}",
-                f"--user-data-dir={profile}",
-                "--window-size=1440,900",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--new-window",
-                "--disable-background-mode",
-            ]
-            if Path(browser).name.lower() == "msedge.exe":
-                args.append("--edge-skip-compat-layer-relaunch")
-            proc = subprocess.Popen(args)
-            if server is not None:
-                _wait_for_browser_exit(proc, profile)
-        else:
-            webbrowser.open(url)
-            while True:
-                time.sleep(3600)
+        webview.create_window(
+            "CineVault",
+            url=url,
+            width=1440,
+            height=900,
+            min_size=(900, 600),
+            background_color="#0b0b0f",
+            text_select=True,
+        )
+        webview.start(
+            gui="edgechromium" if sys.platform == "win32" else None,
+            private_mode=False,
+            storage_path=str(storage),
+            icon=icon_arg,
+        )
     except Exception as exc:
         _log_error(f"Launcher error: {exc}")
         raise

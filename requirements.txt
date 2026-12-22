@@ -3,4 +3,5 @@ uvicorn
 httpx
 python-dotenv
 guessit
+pywebview
 pytest

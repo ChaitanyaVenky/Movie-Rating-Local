@@ -5,6 +5,7 @@ py -3 packaging\make_icon.py
 py -3 -m PyInstaller --noconfirm --clean --windowed --name CineVault `
     --icon packaging\cinevault.ico --add-data "web;web" `
     --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto `
+    --collect-all webview `
     desktop.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 
